@@ -33,6 +33,15 @@ export default function handler(req, res) {
         },
         returns: "{ url, size, format, filename } (signed URL, expires ~1h)",
       },
+      "MCP /api/mcp": {
+        transport: "Streamable HTTP (JSON-RPC 2.0)",
+        tools: [
+          "search_free_models(query, sort?, count?, cursor?, category?, license?, tags?, animated?, staffpicked?)",
+          "get_model(uid)",
+          "get_download_url(uid, format?)",
+        ],
+        connect: "https://<your-domain>/api/mcp",
+      },
     },
     model: {
       uid: "string",

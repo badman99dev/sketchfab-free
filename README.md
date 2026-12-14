@@ -9,6 +9,7 @@ Built with Next.js and deployable to Vercel. Includes a serverless API under `/a
 - 🖼️ In-page **3D preview** using the Sketchfab embed viewer
 - ⬇️ **Download** in GLB / glTF / USDZ / original source
 - 🧩 Clean JSON **API** at `/api` (see below)
+- 🤖 **MCP server** at `/api/mcp` (Streamable HTTP) — search / model info / download tools for AI agents
 - 🔐 Token kept **server-side** only (via env var)
 
 ## Local dev
@@ -43,12 +44,51 @@ vercel --prod
 | `GET /api/search?q=&sort=&count=&cursor=&category=&license=&tags=&animated=&staffpicked=&user=` | Search free downloadable models |
 | `GET /api/model?uid=` | Model detail + available download formats |
 | `GET /api/download?uid=&format=glb&direct=1` | Get signed download URL (or 302 redirect) |
+| `POST /api/mcp` | **MCP server** (Streamable HTTP) — `search_free_models`, `get_model`, `get_download_url` |
 
 Example:
 
 ```
 /api/search?q=dragon&sort=-likeCount&count=12
 /api/download?uid=bda2c373806747a28812c9d88bf55dfa&format=glb&direct=1
+```
+
+## MCP server
+
+Runs alongside the HTTP API at the same deployment, reusing the same shared
+Sketchfab client code (`lib/sketchfab.js`).
+
+**Endpoint:** `https://<your-domain>/api/mcp` (Streamable HTTP / JSON-RPC 2.0)
+
+**Tools**
+
+| Tool | Args | Returns |
+| --- | --- | --- |
+| `search_free_models` | `query`, `sort?`, `count?`, `cursor?`, `category?`, `license?`, `tags?`, `animated?`, `staffpicked?` | List of free downloadable models + `next` cursor |
+| `get_model` | `uid` | Full model detail + available download formats |
+| `get_download_url` | `uid`, `format?` (glb/gltf/usdz/source) | Short-lived signed download URL |
+
+Connect from a Streamable-HTTP MCP client:
+
+```json
+{
+  "mcpServers": {
+    "sketchfab-free": { "url": "https://<your-domain>/api/mcp" }
+  }
+}
+```
+
+For stdio-only clients use [`mcp-remote`](https://www.npmjs.com/package/mcp-remote):
+
+```json
+{
+  "mcpServers": {
+    "sketchfab-free": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://<your-domain>/api/mcp"]
+    }
+  }
+}
 ```
 
 ## Notes
