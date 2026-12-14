@@ -1,44 +1,34 @@
-import { api, slim } from "../../lib/sketchfab";
+import { searchModels } from "../../lib/sketchfab";
 
 export default async function handler(req, res) {
-  const {
-    q = "",
-    cursor = "",
-    sort = "-likeCount",
-    count = "24",
-    category = "",
-    tags = "",
-    license = "",
-    animated = "",
-    staffpicked = "",
-    user = "",
-  } = req.query;
+  const { rigged = "" } = req.query;
+  const wantRigged =
+    rigged === "1" ? true : rigged === "0" ? false : null;
 
-  const params = {
-    type: "models",
-    q,
-    count,
-    downloadable: "true",
-    sort_by: sort,
-    cursor,
-    categories: category,
-    tags,
-    license,
-    user,
-  };
-  if (animated === "1") params.animated = "true";
-  if (staffpicked === "1") params.staffpicked = "true";
+  const result = await searchModels({
+    q: req.query.q || "",
+    cursor: req.query.cursor || "",
+    sort: req.query.sort || "-likeCount",
+    count: req.query.count || 24,
+    category: req.query.category || "",
+    tags: req.query.tags || "",
+    license: req.query.license || "",
+    animated: req.query.animated === "1",
+    staffpicked: req.query.staffpicked === "1",
+    user: req.query.user || "",
+    rigged: wantRigged,
+  });
 
-  const { ok, status, data } = await api("/search", params);
-  if (!ok) {
-    res.status(status).json({ error: data.detail || "search failed", raw: data });
+  if (result.error) {
+    res.status(result.status || 500).json({ error: result.error });
     return;
   }
 
-  res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
-  res.status(200).json({
-    results: (data.results || []).map(slim),
-    next: data.cursors?.next || null,
-    previous: data.cursors?.previous || null,
-  });
+  res.setHeader(
+    "Cache-Control",
+    wantRigged === null
+      ? "s-maxage=60, stale-while-revalidate=300"
+      : "s-maxage=120, stale-while-revalidate=600"
+  );
+  res.status(200).json(result);
 }

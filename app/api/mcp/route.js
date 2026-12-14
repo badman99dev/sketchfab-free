@@ -1,13 +1,8 @@
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
-import { api, slim } from "../../../lib/sketchfab";
+import { api, slim, internalMeta, searchModels } from "../../../lib/sketchfab";
 
-const SORTS = [
-  "-likeCount",
-  "-viewCount",
-  "-publishedAt",
-  "publishedAt",
-];
+const SORTS = ["-likeCount", "-viewCount", "-publishedAt", "publishedAt"];
 
 function text(obj) {
   return {
@@ -25,6 +20,8 @@ function compactSearch(results) {
     animated: m.animated,
     faces: m.faceCount,
     license: m.license?.slug || m.license?.label || null,
+    isRigged: m.isRigged ?? null,
+    morphs: m.morph ?? null,
     thumb: m.thumb,
     viewUrl: m.viewerUrl,
   }));
@@ -37,7 +34,7 @@ const handler = createMcpHandler(
       {
         title: "Search free downloadable 3D models",
         description:
-          "Search Sketchfab for free download-able 3D models. Returns uid, name, author, stats, license and a thumbnail URL. Use the `uid` with get_model / get_download_url. Paginate with the returned `next` cursor.",
+          "Search Sketchfab for free download-able 3D models. Returns uid, name, author, stats, license, rig info and a thumbnail URL. Use the `uid` with get_model / get_download_url. Paginate with the returned `next` cursor. Set `rigged` to true/false to filter by whether the model has a skeleton/armature (bones).",
         inputSchema: z.object({
           query: z.string().describe("Search text, e.g. 'dragon', 'chair'"),
           sort: z
@@ -63,32 +60,36 @@ const handler = createMcpHandler(
           tags: z.string().optional().describe("Comma-separated tags"),
           animated: z.boolean().optional().describe("Only animated models"),
           staffpicked: z.boolean().optional().describe("Only staff-picked"),
+          rigged: z
+            .boolean()
+            .optional()
+            .describe(
+              "true = only rigged (has bones), false = only non-rigged. Omit for any. NOTE: filtering enriches each result via Sketchfab's internal metadata API and is slower."
+            ),
         }),
       },
       async (args) => {
-        const params = {
-          type: "models",
+        const result = await searchModels({
           q: args.query,
+          sort: args.sort || "-likeCount",
           count: args.count || 12,
-          downloadable: "true",
-          sort_by: args.sort || "-likeCount",
           cursor: args.cursor || "",
-          categories: args.category || "",
+          category: args.category || "",
           license: args.license || "",
           tags: args.tags || "",
-        };
-        if (args.animated) params.animated = "true";
-        if (args.staffpicked) params.staffpicked = "true";
-
-        const { ok, status, data } = await api("/search", params);
-        if (!ok) {
-          return text({ error: data.detail || "search failed", status });
+          animated: !!args.animated,
+          staffpicked: !!args.staffpicked,
+          rigged:
+            typeof args.rigged === "boolean" ? args.rigged : null,
+        });
+        if (result.error) {
+          return text({ error: result.error, status: result.status });
         }
-        const results = (data.results || []).map(slim);
         return text({
-          count: results.length,
-          next: data.cursors?.next || null,
-          results: compactSearch(results),
+          count: result.results.length,
+          next: result.next || null,
+          rigged: result.rigged,
+          results: compactSearch(result.results),
         });
       }
     );
@@ -96,20 +97,24 @@ const handler = createMcpHandler(
     server.registerTool(
       "get_model",
       {
-        title: "Get model details + available formats",
+        title: "Get model details + rig info + formats",
         description:
-          "Get full details for a Sketchfab model by uid: author, license, geometry stats, tags, viewer/embed URLs and the available download formats with sizes.",
+          "Get full details for a Sketchfab model by uid: author, license, geometry stats, tags, viewer/embed URLs, rig info (isRigged, morph targets, animations) and the available download formats with sizes.",
         inputSchema: z.object({
           uid: z.string().describe("Model uid, e.g. from search_free_models"),
         }),
       },
       async ({ uid }) => {
-        const [info, dl] = await Promise.all([
+        const [info, dl, rig] = await Promise.all([
           api(`/models/${uid}`),
           api(`/models/${uid}/download`),
+          internalMeta(uid),
         ]);
         if (!info.ok) {
-          return text({ error: info.data.detail || "model not found", status: info.status });
+          return text({
+            error: info.data.detail || "model not found",
+            status: info.status,
+          });
         }
         const formats = [];
         if (dl.ok) {
@@ -133,6 +138,7 @@ const handler = createMcpHandler(
           vertices: m.vertexCount,
           publishedAt: m.publishedAt,
           tags: m.tags,
+          rig,
           thumb: m.thumbBig || m.thumb,
           viewUrl: m.viewerUrl,
           embedUrl: m.embedUrl,

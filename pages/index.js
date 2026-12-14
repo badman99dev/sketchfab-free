@@ -67,6 +67,7 @@ export default function Home() {
   const [license, setLicense] = useState("");
   const [animated, setAnimated] = useState(false);
   const [staffpicked, setStaffpicked] = useState(false);
+  const [rig, setRig] = useState("");
 
   const [results, setResults] = useState([]);
   const [next, setNext] = useState(null);
@@ -98,10 +99,11 @@ export default function Home() {
       if (license) p.set("license", license);
       if (animated) p.set("animated", "1");
       if (staffpicked) p.set("staffpicked", "1");
+      if (rig) p.set("rigged", rig);
       if (cursor) p.set("cursor", cursor);
       return p.toString();
     },
-    [q, sort, category, license, animated, staffpicked]
+    [q, sort, category, license, animated, staffpicked, rig]
   );
 
   const runSearch = useCallback(
@@ -271,6 +273,11 @@ export default function Home() {
           >
             Staff picked
           </div>
+          <select value={rig} onChange={(e) => setRig(e.target.value)}>
+            <option value="">Rig: any</option>
+            <option value="1">🦴 Rigged only</option>
+            <option value="0">Not rigged</option>
+          </select>
           <button
             className="chip"
             type="button"
@@ -299,6 +306,12 @@ export default function Home() {
                   <div className="thumb" onClick={() => openModel(m)}>
                     <img loading="lazy" src={m.thumb} alt={m.name} />
                     <div className="badge dl">⬇ Downloadable</div>
+                    {m.isRigged === true && (
+                      <div className="badge rig">🦴 Rigged</div>
+                    )}
+                    {typeof m.morph === "number" && m.morph > 0 && (
+                      <div className="badge morph">💠 {m.morph} morphs</div>
+                    )}
                     <div className="play">
                       <span>▶ View in 3D</span>
                     </div>
@@ -384,6 +397,14 @@ export default function Home() {
               <div className="meta">
                 {detail?.license?.label ? detail.license.label : ""}
                 {detail?.user?.displayName ? " · by " + detail.user.displayName : ""}
+                {detail?.rig && typeof detail.rig.isRigged === "boolean"
+                  ? detail.rig.isRigged
+                    ? " · 🦴 Rigged"
+                    : " · No rig"
+                  : ""}
+                {detail?.rig && detail.rig.morph > 0
+                  ? ` · 💠 ${detail.rig.morph} morphs`
+                  : ""}
               </div>
               <button
                 className="btn"

@@ -18,6 +18,7 @@ export default function handler(req, res) {
           animated: "1 to only show animated",
           staffpicked: "1 to only show staff-picked",
           user: "username to filter by author",
+          rigged: "1 = rigged only (has bones), 0 = not rigged. Enriches via internal metadata API (slower).",
         },
         returns: "{ results: Model[], next, previous }",
       },
@@ -36,8 +37,8 @@ export default function handler(req, res) {
       "MCP /api/mcp": {
         transport: "Streamable HTTP (JSON-RPC 2.0)",
         tools: [
-          "search_free_models(query, sort?, count?, cursor?, category?, license?, tags?, animated?, staffpicked?)",
-          "get_model(uid)",
+          "search_free_models(query, sort?, count?, cursor?, category?, license?, tags?, animated?, staffpicked?, rigged?)",
+          "get_model(uid) — includes rig info (isRigged, morphs, animations)",
           "get_download_url(uid, format?)",
         ],
         connect: "https://<your-domain>/api/mcp",
@@ -54,6 +55,7 @@ export default function handler(req, res) {
       faceCount: "number",
       user: "{ username, displayName, profileUrl }",
       license: "{ label, slug, url }",
+      rig: "{ isRigged, morph, animation, uvMapped, vertexColor, pbrType } (from internal metadata API)",
       viewerUrl: "string",
       embedUrl: "string",
       tags: "string[]",

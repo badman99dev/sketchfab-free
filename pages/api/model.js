@@ -1,4 +1,4 @@
-import { api, slim } from "../../lib/sketchfab";
+import { api, slim, internalMeta } from "../../lib/sketchfab";
 
 export default async function handler(req, res) {
   const { uid } = req.query;
@@ -7,9 +7,10 @@ export default async function handler(req, res) {
     return;
   }
 
-  const [info, dl] = await Promise.all([
+  const [info, dl, rig] = await Promise.all([
     api(`/models/${uid}`),
     api(`/models/${uid}/download`),
+    internalMeta(uid),
   ]);
 
   if (!info.ok) {
@@ -27,5 +28,5 @@ export default async function handler(req, res) {
   }
 
   res.setHeader("Cache-Control", "s-maxage=120, stale-while-revalidate=600");
-  res.status(200).json({ ...slim(info.data), formats });
+  res.status(200).json({ ...slim(info.data), formats, rig });
 }

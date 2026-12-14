@@ -6,6 +6,7 @@ Built with Next.js and deployable to Vercel. Includes a serverless API under `/a
 ## Features
 
 - 🔎 Search only **free downloadable** models (with sort, category, license, animated, staff-picked filters)
+- 🦴 **Rig detection** — filter rigged / non-rigged models and see `isRigged`, morph targets & animation counts (via Sketchfab's internal metadata endpoint)
 - 🖼️ In-page **3D preview** using the Sketchfab embed viewer
 - ⬇️ **Download** in GLB / glTF / USDZ / original source
 - 🧩 Clean JSON **API** at `/api` (see below)
@@ -42,6 +43,7 @@ vercel --prod
 | --- | --- |
 | `GET /api` | API index / docs (JSON) |
 | `GET /api/search?q=&sort=&count=&cursor=&category=&license=&tags=&animated=&staffpicked=&user=` | Search free downloadable models |
+| `GET /api/search?...&rigged=1` | Only **rigged** models (has bones); `rigged=0` = only non-rigged |
 | `GET /api/model?uid=` | Model detail + available download formats |
 | `GET /api/download?uid=&format=glb&direct=1` | Get signed download URL (or 302 redirect) |
 | `POST /api/mcp` | **MCP server** (Streamable HTTP) — `search_free_models`, `get_model`, `get_download_url` |
@@ -64,9 +66,11 @@ Sketchfab client code (`lib/sketchfab.js`).
 
 | Tool | Args | Returns |
 | --- | --- | --- |
-| `search_free_models` | `query`, `sort?`, `count?`, `cursor?`, `category?`, `license?`, `tags?`, `animated?`, `staffpicked?` | List of free downloadable models + `next` cursor |
-| `get_model` | `uid` | Full model detail + available download formats |
+| `search_free_models` | `query`, `sort?`, `count?`, `cursor?`, `category?`, `license?`, `tags?`, `animated?`, `staffpicked?`, `rigged?` | List of free downloadable models + `next` cursor |
+| `get_model` | `uid` | Full model detail + rig info (`isRigged`, `morph`, `animation`) + available download formats |
 | `get_download_url` | `uid`, `format?` (glb/gltf/usdz/source) | Short-lived signed download URL |
+
+> `rigged: true/false` filters by whether the model has a skeleton/armature. It enriches each result through Sketchfab's internal metadata endpoint (`/i/models/{uid}`), so it's a bit slower.
 
 Connect from a Streamable-HTTP MCP client:
 

@@ -239,6 +239,21 @@ select:hover {
   color: var(--green);
 }
 
+.badge.rig {
+  left: auto;
+  right: 10px;
+  color: #ffd27a;
+  border-color: rgba(255, 210, 122, 0.45);
+}
+
+.badge.morph {
+  left: auto;
+  right: 10px;
+  top: 42px;
+  color: #9fe0ff;
+  border-color: rgba(159, 224, 255, 0.45);
+}
+
 .play {
   position: absolute;
   inset: 0;
